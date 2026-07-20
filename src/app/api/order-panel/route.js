@@ -690,14 +690,18 @@ function num(value) {
   const n = Number(value);
   return Number.isFinite(n) ? n : 0;
 }
-
-// ✅ Role-based access check
+// ✅ More flexible authorization
 function isAuthorized(user) {
-  return (
-    user?.type === "company" ||
-    user?.role === "Admin" ||
-    user?.permissions?.includes("order_panel")
-  );
+  if (!user) return false;
+  // 1. Company admins
+  if (user.type === "company") return true;
+  // 2. Admin role (case-insensitive)
+  if (Array.isArray(user.roles) && user.roles.some(r => r.toLowerCase() === "admin")) return true;
+  // 3. Explicit permission (if you have a permissions array)
+  if (Array.isArray(user.permissions) && user.permissions.includes("order_panel")) return true;
+  // 4. Module‑based access – user has "Order Panel" module selected
+  if (user.modules && user.modules["Order Panel"] && user.modules["Order Panel"].selected === true) return true;
+  return false;
 }
 
 // ✅ Validate user from JWT token
@@ -706,7 +710,7 @@ async function validateUser(req) {
   if (!token) return { error: "Token missing", status: 401 };
 
   try {
-    const user = await verifyJWT(token);
+    const user = verifyJWT(token);  // this decodes and verifies
     if (!user) return { error: "Invalid token", status: 401 };
     if (!isAuthorized(user)) return { error: "Unauthorized", status: 403 };
     return { user, error: null, status: 200 };
@@ -715,7 +719,6 @@ async function validateUser(req) {
     return { error: "Invalid token", status: 401 };
   }
 }
-
 // Helper function to calculate pending days
 function calculatePendingDays(orderDate, status) {
   if (!orderDate || status === 'Completed' || status === 'Cancelled' || status === 'Draft') return '0 Days';

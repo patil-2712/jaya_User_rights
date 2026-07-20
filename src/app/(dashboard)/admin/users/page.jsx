@@ -47,6 +47,20 @@ const ROLE_OPTIONS = {
     "Opportunity",       // → /admin/opportunities
     "Campaign",          // → /admin/crm/campaign
   ],
+   "Sales":[
+      "Order Panel",
+      "Vehicle Negotiation", 
+      "Pricing Panel", 
+      "Loading Info", 
+      "Purchase Panel", 
+      "Consignment Note", 
+      "Advance Payment", 
+      "Proof Of Delivery", 
+      "Balance-Payment", 
+      "Billing",
+      "order-full-report", 
+    ],
+
 
   // ── Masters ────────────────────────────────────────
   masters: [
@@ -61,12 +75,17 @@ const ROLE_OPTIONS = {
 
   // ── Sales Manager ──────────────────────────────────
   "Sales Manager": [
-    "Sales Quotation",   // → /admin/sales-quotation-view + create
-    "Sales Order",       // → /admin/sales-order-view + create
-    "Sales Invoice",     // → /admin/sales-invoice-view
-    "Delivery",          // → /admin/delivery-view
-    "Credit Memo",       // → /admin/credit-memo-veiw
-    "Sales Report",      // → /admin/sales-report + board + pos
+ "Order Panel",
+      "Vehicle Negotiation", 
+      "Pricing Panel", 
+      "Loading Info", 
+      "Purchase Panel", 
+      "Consignment Note", 
+      "Advance Payment", 
+      "Proof Of Delivery", 
+      "Balance-Payment", 
+      "Billing",
+      "order-full-report", 
   ],
 
   // ── Purchase Manager ───────────────────────────────

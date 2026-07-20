@@ -8,22 +8,23 @@ const SECRET = process.env.JWT_SECRET;
 
 export async function GET(req) {
   try {
-    // ✅ Token lo Authorization header se
     const auth = req.headers.get("authorization") || "";
     const token = auth.startsWith("Bearer ") ? auth.slice(7) : null;
 
     if (!token) {
+      console.log("🔴 No token provided");
       return NextResponse.json(
         { success: false, msg: "Unauthorized: No token provided" },
         { status: 401 }
       );
     }
 
-    // ✅ Verify karo
     let decoded;
     try {
       decoded = jwt.verify(token, SECRET);
+      console.log("✅ Token decoded:", decoded);
     } catch (err) {
+      console.error("🔴 JWT verification failed:", err.message);
       const msg =
         err.name === "TokenExpiredError"
           ? "Session expired, please login again"
@@ -34,29 +35,24 @@ export async function GET(req) {
     await dbConnect();
 
     let user = null;
-    const userType = decoded.type;
+    const userType = decoded.type || "user";
 
     if (userType === "company") {
-      // ✅ Company model se uthao
       const rawUser = await Company.findById(decoded.id).select("-password -__v");
-
       if (rawUser) {
         user = rawUser.toObject();
         user.type = "company";
+        user.companyId = user._id; // for consistency
       }
     } else {
-      // ✅ CompanyUser model se uthao — .toObject() use karo lean() nahi
       const rawUser = await CompanyUser.findById(decoded.id).select("-password -__v");
-
       if (rawUser) {
-        user = rawUser.toObject(); // ✅ Map automatically plain object ban jaata hai
-
-        // ✅ Agar phir bhi Map instance ho toh convert karo
+        user = rawUser.toObject();
+        // Ensure modules is a plain object
         if (user.modules instanceof Map) {
           user.modules = Object.fromEntries(user.modules);
         }
-
-        // ✅ Har module ki value fix karo — selected aur permissions ensure karo
+        // Ensure each module has selected and permissions
         if (user.modules && typeof user.modules === "object") {
           const fixedModules = {};
           for (const [moduleName, moduleData] of Object.entries(user.modules)) {
@@ -67,26 +63,29 @@ export async function GET(req) {
           }
           user.modules = fixedModules;
         }
+        user.type = "user";
+        user.companyId = user.companyId || decoded.companyId;
       }
     }
 
     if (!user) {
+      console.log("🔴 User not found for id:", decoded.id);
       return NextResponse.json(
         { success: false, msg: "User not found" },
         { status: 404 }
       );
     }
 
+    console.log("✅ User found:", user.email, "type:", user.type);
     return NextResponse.json({ success: true, user });
   } catch (err) {
-    console.error("Error fetching user data:", err);
+    console.error("❌ Error fetching user data:", err);
     return NextResponse.json(
       { success: false, msg: "Failed to fetch user" },
       { status: 500 }
     );
   }
 }
-
 // import { verifyJWT } from "@/lib/auth";
 // import dbConnect from "@/lib/db";
 // // import { User } from "@/models/CompanyUser";
