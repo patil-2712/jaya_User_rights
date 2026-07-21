@@ -848,104 +848,65 @@ export default function ApproveLoadingPanel() {
     }
   };
 
-  const handleApprove = async () => {
-    setSaving(true);
-    try {
-      const token = localStorage.getItem('token');
-      
-      // Fetch current data
-      const fetchRes = await fetch(`/api/loading-panel?id=${panelId}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      
-      const fetchData = await fetchRes.json();
-      
-      if (!fetchData.success) {
-        throw new Error('Failed to fetch loading panel data');
-      }
-      
-      const currentData = fetchData.data;
-      
-      // Update only the editable sections
-      const updatedData = {
-        ...currentData,
-        vbpUploads: {
-          ...currentData.vbpUploads,
-          approval: vbpUploads.approval,
-          remark: vbpUploads.remark,
-        },
-        vftUploads: {
-          ...currentData.vftUploads,
-          approval: vftUploads.approval,
-        },
-        votUploads: {
-          ...currentData.votUploads,
-          approval: votUploads.approval,
-        },
-        vlUploads: {
-          ...currentData.vlUploads,
-          approval: vlUploads.approval,
-          loadingStatus: vlUploads.loadingStatus,
-        },
-        loadedWeighment: {
-          ...currentData.loadedWeighment,
-          approval: loadedWeighment.approval,
-          loadingCharges: num(loadedWeighment.loadingCharges),
-          loadingStaffMunshiyana: num(loadedWeighment.loadingStaffMunshiyana),
-          otherExpenses: num(loadedWeighment.otherExpenses),
-          vehicleFloorTarpaulin: num(loadedWeighment.vehicleFloorTarpaulin),
-          vehicleOuterTarpaulin: num(loadedWeighment.vehicleOuterTarpaulin),
-        },
-        gpsTracking: {
-          ...currentData.gpsTracking,
-          driverMobileNumber: gpsTracking.driverMobileNumber,
-          isTrackingActive: gpsTracking.isTrackingActive,
-        },
-        arrivalDetails: {
-          date: arrivalDetails.date ? new Date(arrivalDetails.date) : currentData.arrivalDetails?.date,
-          time: arrivalDetails.time,
-          outDate: arrivalDetails.outDate ? new Date(arrivalDetails.outDate) : currentData.arrivalDetails?.outDate,
-          outTime: arrivalDetails.outTime,
-        },
-        detentionDays,
-        hasHelper,
-        helperInfo: {
-          name: helperInfo.name,
-          mobileNo: helperInfo.mobileNo,
-          photo: helperInfo.photo,
-          aadharPhoto: helperInfo.aadharPhoto
-        }
-      };
-      
-      // Send update
-      const res = await fetch('/api/loading-panel', {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          id: panelId,
-          ...updatedData
-        }),
-      });
+const handleApprove = async () => {
+  setSaving(true);
+  try {
+    const token = localStorage.getItem('token');
+    
+    // Prepare the data to send
+    const approvalData = {
+      id: panelId,
+      action: 'approve',  // This tells the API it's an approve action
+      // Send all editable fields
+      vbpApproval: vbpUploads.approval,
+      vbpRemark: vbpUploads.remark,
+      vftApproval: vftUploads.approval,
+      votApproval: votUploads.approval,
+      vlApproval: vlUploads.approval,
+      vlLoadingStatus: vlUploads.loadingStatus,
+      weighmentApproval: loadedWeighment.approval,
+      loadingCharges: num(loadedWeighment.loadingCharges),
+      loadingStaffMunshiyana: num(loadedWeighment.loadingStaffMunshiyana),
+      otherExpenses: num(loadedWeighment.otherExpenses),
+      vehicleFloorTarpaulin: num(loadedWeighment.vehicleFloorTarpaulin),
+      vehicleOuterTarpaulin: num(loadedWeighment.vehicleOuterTarpaulin),
+      driverMobileNumber: gpsTracking.driverMobileNumber,
+      isTrackingActive: gpsTracking.isTrackingActive,
+      arrivalDate: arrivalDetails.date,
+      arrivalTime: arrivalDetails.time,
+      outDate: arrivalDetails.outDate,
+      outTime: arrivalDetails.outTime,
+      detentionDays: detentionDays,
+      hasHelper: hasHelper,
+      helperName: helperInfo.name,
+      helperMobileNo: helperInfo.mobileNo
+    };
 
-      const data = await res.json();
+    // ✅ Use PATCH method (requires 'approve' permission)
+    const res = await fetch('/api/loading-panel', {
+      method: 'PATCH',  // ← IMPORTANT: Use PATCH not PUT
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(approvalData),
+    });
 
-      if (data.success) {
-        alert(`✅ Loading Panel approved/updated successfully!`);
-        router.push('/admin/Loading-Info');
-      } else {
-        alert(data.message || 'Failed to update approval');
-      }
-    } catch (error) {
-      console.error('Error updating approval:', error);
-      alert(`❌ Error: ${error.message}`);
-    } finally {
-      setSaving(false);
+    const data = await res.json();
+
+    if (data.success) {
+      alert(`✅ Loading Panel approved/updated successfully!`);
+      router.push('/admin/Loading-Info');
+    } else {
+      alert(data.message || 'Failed to update approval');
     }
-  };
-
+  } catch (error) {
+    console.error('Error updating approval:', error);
+    alert(`❌ Error: ${error.message}`);
+  } finally {
+    setSaving(false);
+  }
+};
   const getTotalVlPhotosCount = () => {
     let total = 0;
     if (existingFiles.vl) {

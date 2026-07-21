@@ -1,3 +1,4 @@
+
 // // /app/api/reports/order-full-report/route.js
 // import { NextResponse } from "next/server";
 // import connectDb from "@/lib/db";
@@ -96,6 +97,7 @@
     
 //     const orderNumbers = orderPanels.map(op => op.orderPanelNo);
     
+//     // Fetch related data
 //     const loadingPanels = await LoadingPanel.find({
 //       companyId: user.companyId,
 //       'orderRows.orderNo': { $in: orderNumbers }
@@ -117,6 +119,7 @@
 //       ]
 //     }).lean();
     
+//     // Build indexes for quick lookup
 //     const loadingByOrderNo = {};
 //     loadingPanels.forEach(lp => {
 //       lp.orderRows?.forEach(row => {
@@ -187,76 +190,125 @@
 //       const relatedLoadings = loadingByOrderNo[order.orderPanelNo] || [];
 //       let vehiclePlacedDate = '';
 //       let vehicleLeftWarehouse = '';
-//       let advAmount = 0;
-//       let additionalCharges = 0;
-//       let balance = 0;
       
 //       if (relatedLoadings.length > 0) {
 //         const loading = relatedLoadings[0];
 //         vehiclePlacedDate = loading.arrivalDetails?.date ? formatDate(loading.arrivalDetails.date) : '';
 //         vehicleLeftWarehouse = loading.arrivalDetails?.outDate ? formatDate(loading.arrivalDetails.outDate) : '';
-        
-//         const podForOrder = relatedPods[0];
-//         if (podForOrder) {
-//           advAmount = podForOrder.vendorFinancial?.advance || 0;
-//           additionalCharges = podForOrder.podDeduction || 0;
-//           balance = podForOrder.vendorFinancial?.finalBalance || 0;
-//         }
 //       }
       
+//       // Get POD data for this order
+//       let advAmount = 0;
+//       let additionalCharges = 0;
+//       let balance = 0;
 //       let podStatusValue = 'Pending';
 //       let podRemark = '';
+//       let podDeduction = 0;
+//       let poDeduction = 0;
+//       let totalPODAmount = 0;
+      
 //       if (relatedPods.length > 0) {
 //         const pod = relatedPods[0];
-//         podStatusValue = pod.podStatus || 'Pending';
+        
+//         // Get advance amount from vendorFinancial
+//         advAmount = pod.vendorFinancial?.advance || 0;
+        
+//         // Get POD deduction (additional charges)
+//         podDeduction = pod.vendorFinancial?.podDeduction || pod.podDeduction || 0;
+//         poDeduction = pod.vendorFinancial?.poDeduction || 0;
+        
+//         // Additional Charges = POD Deduction + PO Deduction
+//         additionalCharges = podDeduction + poDeduction;
+        
+//         // Total amount from vendorFinancial
+//         totalPODAmount = pod.vendorFinancial?.total || 0;
+        
+//         // Balance = Total - Advance - Additional Charges
+//         balance = totalPODAmount - advAmount - additionalCharges;
+        
+//         // Get POD status
+//         podStatusValue = pod.podStatus || pod.podStatusSection?.podStatus || 'Pending';
 //         podRemark = pod.podStatusSection?.note || pod.remarks || '';
 //       }
       
+//       // Calculate Status (Ad amt) - Advance Payment Status
+//       let statusAdAmt = 'Pending';
+//       if (advAmount > 0 && advAmount < totalPODAmount) statusAdAmt = 'Partial';
+//       if (advAmount >= totalPODAmount && totalPODAmount > 0) statusAdAmt = 'Completed';
+//       if (advAmount === 0) statusAdAmt = 'Pending';
+      
+//       // Calculate Status (Balance)
+//       let statusBalance = 'Pending';
+//       if (balance > 0 && balance < totalPODAmount) statusBalance = 'Partial';
+//       if (balance <= 0) statusBalance = 'Cleared';
+//       if (balance === totalPODAmount) statusBalance = 'Pending';
+      
 //       let orderStatusValue = order.panelStatus || 'Draft';
+      
+//       // Apply filters
 //       if (orderStatus && orderStatusValue !== orderStatus) continue;
 //       if (podStatus && podStatusValue !== podStatus) continue;
       
-//       let statusAdAmt = 'Pending';
-//       if (advAmount > 0 && advAmount < totalAmount) statusAdAmt = 'Partial';
-//       if (advAmount >= totalAmount) statusAdAmt = 'Completed';
-      
-//       let statusBalance = 'Pending';
-//       if (balance > 0 && balance < totalAmount) statusBalance = 'Partial';
-//       if (balance <= 0) statusBalance = 'Cleared';
-      
 //       reportData.push({
+//         // Basic Information
 //         partyName: order.partyName || order.customerName || 'N/A',
 //         company: order.branchName || 'N/A',
 //         vendorName: order.customerName || 'N/A',
 //         orderNo: order.orderPanelNo,
+        
+//         // Dates
 //         orderReceivedDate: formatDate(orderDate),
 //         orderPlaced: formatDate(orderPlacedDate),
 //         orderAgeDays: orderAge,
+        
+//         // Location & Weight
 //         locationTo: location || 'N/A',
 //         weightMT: totalWeight,
+        
+//         // Financial
 //         otherCharges: otherCharges,
 //         totalAmount: totalAmount,
+        
+//         // Documents
 //         lrNo: lrNo,
 //         invoiceNo: invoiceNo,
+        
+//         // Vehicle Information
 //         vehiclePlacedDate: vehiclePlacedDate,
 //         vehicleLeftWarehouse: vehicleLeftWarehouse,
+        
+//         // Payment Status - FIXED
 //         advAmount: advAmount,
 //         statusAdAmt: statusAdAmt,
 //         additionalCharges: additionalCharges,
 //         balance: balance,
 //         statusBalance: statusBalance,
+        
+//         // POD Status - FIXED
 //         podStatus: podStatusValue,
 //         podRemark: podRemark,
-//         orderStatus: orderStatusValue
+        
+//         // Order Status
+//         orderStatus: orderStatusValue,
+        
+//         // Detailed breakdown for debugging
+//         _details: {
+//           totalPODAmount: totalPODAmount,
+//           podDeduction: podDeduction,
+//           poDeduction: poDeduction,
+//           relatedPodsCount: relatedPods.length
+//         }
 //       });
 //     }
     
+//     // Calculate summary
 //     const summary = {
 //       totalOrders: reportData.length,
 //       totalWeight: reportData.reduce((sum, item) => sum + item.weightMT, 0),
 //       totalAmount: reportData.reduce((sum, item) => sum + item.totalAmount, 0),
 //       totalAdvAmount: reportData.reduce((sum, item) => sum + item.advAmount, 0),
-//       totalBalance: reportData.reduce((sum, item) => sum + item.balance, 0),
+//       totalBalance: reportData.reduce((sum, item) => sum + Math.max(0, item.balance), 0),
+//       totalAdditionalCharges: reportData.reduce((sum, item) => sum + item.additionalCharges, 0),
 //       avgOrderAge: Math.round(reportData.reduce((sum, item) => sum + item.orderAgeDays, 0) / (reportData.length || 1)),
 //       ordersByStatus: {
 //         Draft: reportData.filter(i => i.orderStatus === 'Draft').length,
@@ -269,7 +321,19 @@
 //         Pending: reportData.filter(i => i.podStatus === 'Pending').length,
 //         Received: reportData.filter(i => i.podStatus === 'Received').length,
 //         Partial: reportData.filter(i => i.podStatus === 'Partial').length,
-//         Rejected: reportData.filter(i => i.podStatus === 'Rejected').length
+//         Rejected: reportData.filter(i => i.podStatus === 'Rejected').length,
+//         'Clear & Ok': reportData.filter(i => i.podStatus === 'Clear & Ok').length,
+//         Deductions: reportData.filter(i => i.podStatus === 'Deductions').length
+//       },
+//       paymentStatusSummary: {
+//         Pending: reportData.filter(i => i.statusAdAmt === 'Pending').length,
+//         Partial: reportData.filter(i => i.statusAdAmt === 'Partial').length,
+//         Completed: reportData.filter(i => i.statusAdAmt === 'Completed').length
+//       },
+//       balanceStatusSummary: {
+//         Pending: reportData.filter(i => i.statusBalance === 'Pending').length,
+//         Partial: reportData.filter(i => i.statusBalance === 'Partial').length,
+//         Cleared: reportData.filter(i => i.statusBalance === 'Cleared').length
 //       }
 //     };
     
@@ -288,7 +352,6 @@
 //     }, { status: 500 });
 //   }
 // }
-
 // /app/api/reports/order-full-report/route.js
 import { NextResponse } from "next/server";
 import connectDb from "@/lib/db";
@@ -314,32 +377,104 @@ function formatDate(date) {
   return d.toISOString().split('T')[0];
 }
 
+// ── UPDATED PERMISSION FUNCTIONS ──
+
 function isAuthorized(user) {
-  return (
-    user?.type === "company" ||
-    user?.role === "Admin" ||
-    user?.permissions?.includes("reports")
-  );
+  if (!user) return false;
+  
+  // Company admins have full access
+  if (user.type === "company") return true;
+  
+  // Admin role has full access
+  if (user.roles && user.roles.includes("Admin")) return true;
+  
+  const modules = user.modules || {};
+  
+  // Check if user has ANY of these related modules
+  const allowedModules = [
+    "order-full-report",
+    "Reports", 
+    "Order Panel", 
+    "Sales",
+    "Purchase Panel",
+    "Loading Info",
+    "Consignment Note",
+    "Proof Of Delivery"
+  ];
+  
+  for (const moduleName of allowedModules) {
+    const moduleData = modules[moduleName];
+    if (moduleData && moduleData.selected === true) {
+      return true;
+    }
+  }
+  
+  return false;
 }
 
-async function validateUser(req) {
+function hasPermission(user, action) {
+  if (!user) return false;
+  if (user.type === "company") return true;
+  if (user.roles && user.roles.includes("Admin")) return true;
+  
+  const modules = user.modules || {};
+  
+  // Check for view permission on any related module
+  const allowedModules = [
+    "order-full-report",
+    "Reports", 
+    "Order Panel", 
+    "Sales",
+    "Purchase Panel",
+    "Loading Info",
+    "Consignment Note",
+    "Proof Of Delivery"
+  ];
+  
+  for (const moduleName of allowedModules) {
+    const moduleData = modules[moduleName];
+    if (moduleData && moduleData.selected === true) {
+      const permissions = moduleData.permissions || {};
+      if (permissions[action] === true || action === 'view') {
+        return true;
+      }
+    }
+  }
+  
+  return false;
+}
+
+async function validateUser(req, requiredAction = null) {
   const token = getTokenFromHeader(req);
-  if (!token) return { error: "Token missing", status: 401 };
+  if (!token) return { error: "Authentication required", status: 401 };
 
   try {
-    const user = await verifyJWT(token);
+    const user = verifyJWT(token);
     if (!user) return { error: "Invalid token", status: 401 };
-    if (!isAuthorized(user)) return { error: "Unauthorized", status: 403 };
+    if (!isAuthorized(user)) {
+      return { 
+        error: "Access denied. You don't have permission to access reports.", 
+        status: 403 
+      };
+    }
+    if (requiredAction && !hasPermission(user, requiredAction)) {
+      return { 
+        error: `Permission denied: ${requiredAction} action not allowed.`, 
+        status: 403 
+      };
+    }
     return { user, error: null, status: 200 };
   } catch (err) {
-    console.error("JWT Verification Failed:", err?.message || err);
-    return { error: "Invalid token", status: 401 };
+    console.error("JWT Verification Failed:", err);
+    return { error: "Authentication failed", status: 401 };
   }
 }
 
 export async function GET(req) {
   await connectDb();
-  const { user, error, status } = await validateUser(req);
+  
+  // Requires 'view' permission
+  const { user, error, status } = await validateUser(req, 'view');
   if (error) {
     return NextResponse.json({ success: false, message: error }, { status });
   }
@@ -500,34 +635,21 @@ export async function GET(req) {
       if (relatedPods.length > 0) {
         const pod = relatedPods[0];
         
-        // Get advance amount from vendorFinancial
         advAmount = pod.vendorFinancial?.advance || 0;
-        
-        // Get POD deduction (additional charges)
         podDeduction = pod.vendorFinancial?.podDeduction || pod.podDeduction || 0;
         poDeduction = pod.vendorFinancial?.poDeduction || 0;
-        
-        // Additional Charges = POD Deduction + PO Deduction
         additionalCharges = podDeduction + poDeduction;
-        
-        // Total amount from vendorFinancial
         totalPODAmount = pod.vendorFinancial?.total || 0;
-        
-        // Balance = Total - Advance - Additional Charges
         balance = totalPODAmount - advAmount - additionalCharges;
-        
-        // Get POD status
         podStatusValue = pod.podStatus || pod.podStatusSection?.podStatus || 'Pending';
         podRemark = pod.podStatusSection?.note || pod.remarks || '';
       }
       
-      // Calculate Status (Ad amt) - Advance Payment Status
       let statusAdAmt = 'Pending';
       if (advAmount > 0 && advAmount < totalPODAmount) statusAdAmt = 'Partial';
       if (advAmount >= totalPODAmount && totalPODAmount > 0) statusAdAmt = 'Completed';
       if (advAmount === 0) statusAdAmt = 'Pending';
       
-      // Calculate Status (Balance)
       let statusBalance = 'Pending';
       if (balance > 0 && balance < totalPODAmount) statusBalance = 'Partial';
       if (balance <= 0) statusBalance = 'Cleared';
@@ -540,54 +662,29 @@ export async function GET(req) {
       if (podStatus && podStatusValue !== podStatus) continue;
       
       reportData.push({
-        // Basic Information
         partyName: order.partyName || order.customerName || 'N/A',
         company: order.branchName || 'N/A',
         vendorName: order.customerName || 'N/A',
         orderNo: order.orderPanelNo,
-        
-        // Dates
         orderReceivedDate: formatDate(orderDate),
         orderPlaced: formatDate(orderPlacedDate),
         orderAgeDays: orderAge,
-        
-        // Location & Weight
         locationTo: location || 'N/A',
         weightMT: totalWeight,
-        
-        // Financial
         otherCharges: otherCharges,
         totalAmount: totalAmount,
-        
-        // Documents
         lrNo: lrNo,
         invoiceNo: invoiceNo,
-        
-        // Vehicle Information
         vehiclePlacedDate: vehiclePlacedDate,
         vehicleLeftWarehouse: vehicleLeftWarehouse,
-        
-        // Payment Status - FIXED
         advAmount: advAmount,
         statusAdAmt: statusAdAmt,
         additionalCharges: additionalCharges,
         balance: balance,
         statusBalance: statusBalance,
-        
-        // POD Status - FIXED
         podStatus: podStatusValue,
         podRemark: podRemark,
-        
-        // Order Status
-        orderStatus: orderStatusValue,
-        
-        // Detailed breakdown for debugging
-        _details: {
-          totalPODAmount: totalPODAmount,
-          podDeduction: podDeduction,
-          poDeduction: poDeduction,
-          relatedPodsCount: relatedPods.length
-        }
+        orderStatus: orderStatusValue
       });
     }
     

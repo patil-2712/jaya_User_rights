@@ -423,53 +423,63 @@ export default function ApprovePOD() {
     }
   };
 
-  // Handle Approval Submit
-  const handleApprove = async () => {
-    if (!podStatusSection.podStatus) {
-      alert("Please select POD Received status");
-      return;
-    }
+const handleApprove = async () => {
+  if (!podStatusSection.podStatus) {
+    alert("Please select POD Received status");
+    return;
+  }
 
-    setSaving(true);
-    try {
-      const token = localStorage.getItem('token');
-      
-      const payload = {
-        id: podId,
-        podStatusSection: {
-          ...podStatusSection,
-          podStatus: podStatusSection.podStatus
-        },
+  setSaving(true);
+  try {
+    const token = localStorage.getItem('token');
+    
+    // Map status to action
+    const actionMap = {
+      'Clear & Ok': 'approve',
+      'Deductions': 'approve',
+      'Pending': 'approve',
+      'Rejected': 'reject',
+      'Completed': 'complete'
+    };
+    
+    const action = actionMap[podStatusSection.podStatus] || 'approve';
+    
+    // ✅ Use PATCH method (requires 'approve' permission)
+    const res = await fetch(`/api/pod-panel?id=${podId}&action=${action}`, {
+      method: 'PATCH',  // ← IMPORTANT: Use PATCH not PUT
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        podStatus: podStatusSection.podStatus,
         remarks: remarks,
-        approvalStatus: "Approved",
-        approvedBy: "Approver",
-        approvedAt: new Date().toISOString()
-      };
+        podStatusSection: {
+          lastPodDate: podStatusSection.lastPodDate,
+          podStatus: podStatusSection.podStatus,
+          dueDate: podStatusSection.dueDate,
+          paymentDate: podStatusSection.paymentDate,
+          acknowledgementMail: podStatusSection.acknowledgementMail,
+          note: podStatusSection.note
+        }
+      }),
+    });
 
-      const res = await fetch('/api/pod-panel', {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(payload),
-      });
+    const data = await res.json();
 
-      const data = await res.json();
-
-      if (data.success) {
-        alert(`✅ POD ${podStatusSection.podStatus === 'Received' ? 'Approved' : 'Updated'} successfully!`);
-        router.push('/admin/ProofOfDelivery');
-      } else {
-        alert(data.message || 'Failed to update approval');
-      }
-    } catch (error) {
-      console.error('Error updating approval:', error);
-      alert(`❌ Error: ${error.message}`);
-    } finally {
-      setSaving(false);
+    if (data.success) {
+      alert(`✅ POD ${podStatusSection.podStatus === 'Clear & Ok' ? 'Approved' : 'Updated'} successfully!`);
+      router.push('/admin/ProofOfDelivery');
+    } else {
+      alert(data.message || 'Failed to update approval');
     }
-  };
+  } catch (error) {
+    console.error('Error updating approval:', error);
+    alert(`❌ Error: ${error.message}`);
+  } finally {
+    setSaving(false);
+  }
+};
 
   // Calculations for display
   const calculateTotalActualWt = () => {

@@ -892,69 +892,72 @@ export default function ApproveVehicleNegotiation() {
     }
   };
 
-  const handleApprove = async () => {
-    if (!approval.approvalStatus) {
-      alert("Please select approval status");
-      return;
-    }
+ const handleApprove = async () => {
+  if (!approval.approvalStatus) {
+    alert("Please select approval status");
+    return;
+  }
 
-    setSaving(true);
-    try {
-      const token = localStorage.getItem('token');
-      
-      const fetchRes = await fetch(`/api/vehicle-negotiation?id=${negotiationId}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      const fetchData = await fetchRes.json();
-      if (!fetchData.success) throw new Error('Failed to fetch data');
-      
-      const currentData = fetchData.data;
-      
-      const updatedData = {
-        ...currentData,
-        approval: {
-          vendorName: approval.vendorName,
-          vendorCode: approval.vendorCode,
-          vendorStatus: approval.vendorStatus,
-          rateType: approval.rateType,
-          finalPerMT: num(approval.finalPerMT),
-          finalFix: num(approval.finalFix),
-          vehicleNo: approval.vehicleNo,
-          vehicleId: approval.vehicleId,
-          vehicleData: approval.vehicleData,
-          mobile: approval.mobile,
-          purchaseType: approval.purchaseType,
-          paymentTerms: approval.paymentTerms,
-          approvalStatus: approval.approvalStatus,
-          remarks: approval.remarks,
-          memoStatus: approval.memoStatus,
-          memoFile: approval.memoFile
-        }
-      };
-      
-      const res = await fetch('/api/vehicle-negotiation', {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ id: negotiationId, ...updatedData }),
-      });
+  setSaving(true);
+  try {
+    const token = localStorage.getItem('token');
+    
+    // Get the current data to merge with approval updates
+    const fetchRes = await fetch(`/api/vehicle-negotiation?id=${negotiationId}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const fetchData = await fetchRes.json();
+    if (!fetchData.success) throw new Error('Failed to fetch data');
+    
+    const currentData = fetchData.data;
+    
+    // Prepare approval data for PATCH
+    const approvalData = {
+      id: negotiationId,
+      action: 'approve',  // Important: This tells the API it's an approve action
+      vendorName: approval.vendorName || currentData.approval?.vendorName,
+      vendorCode: approval.vendorCode || currentData.approval?.vendorCode,
+      vendorStatus: approval.vendorStatus || currentData.approval?.vendorStatus || 'Active',
+      rateType: approval.rateType || currentData.approval?.rateType || 'Per MT',
+      finalPerMT: num(approval.finalPerMT) || currentData.approval?.finalPerMT || 0,
+      finalFix: num(approval.finalFix) || currentData.approval?.finalFix || 0,
+      vehicleNo: approval.vehicleNo || currentData.approval?.vehicleNo || '',
+      vehicleId: approval.vehicleId || currentData.approval?.vehicleId || '',
+      vehicleData: approval.vehicleData || currentData.approval?.vehicleData || null,
+      mobile: approval.mobile || currentData.approval?.mobile || '',
+      purchaseType: approval.purchaseType || currentData.approval?.purchaseType || '',
+      paymentTerms: approval.paymentTerms || currentData.approval?.paymentTerms || '',
+      approvalStatus: approval.approvalStatus,
+      remarks: approval.remarks || currentData.approval?.remarks || '',
+      memoStatus: approval.memoStatus || currentData.approval?.memoStatus || 'Pending',
+      memoFile: approval.memoFile || currentData.approval?.memoFile || null
+    };
 
-      const data = await res.json();
-      if (data.success) {
-        alert(`Vehicle Negotiation ${approval.approvalStatus} successfully!`);
-        router.push('/admin/vehicle-negotiation');
-      } else {
-        alert(data.message || 'Failed to update approval');
-      }
-    } catch (error) {
-      console.error('Error:', error);
-      alert(`Error: ${error.message}`);
-    } finally {
-      setSaving(false);
+    // ✅ Use PATCH method (requires 'approve' permission, not 'edit')
+    const res = await fetch('/api/vehicle-negotiation', {
+      method: 'PATCH',  // ← IMPORTANT: Use PATCH not PUT
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(approvalData),
+    });
+
+    const data = await res.json();
+    
+    if (data.success) {
+      alert(`Vehicle Negotiation ${approval.approvalStatus} successfully!`);
+      router.push('/admin/vehicle-negotiation');
+    } else {
+      alert(data.message || 'Failed to update approval');
     }
-  };
+  } catch (error) {
+    console.error('Error:', error);
+    alert(`Error: ${error.message}`);
+  } finally {
+    setSaving(false);
+  }
+};
 
   const totalWeight = useMemo(() => {
     return orders.reduce((acc, r) => acc + num(r.weight), 0);

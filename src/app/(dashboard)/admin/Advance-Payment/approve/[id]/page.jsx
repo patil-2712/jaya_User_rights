@@ -380,46 +380,55 @@ export default function ApproveAdvancePayment() {
     }
   };
 
-  const handleApprove = async () => {
-    if (!paymentStatus) {
-      alert("Please select payment status");
-      return;
+const handleApprove = async () => {
+  if (!paymentStatus) {
+    alert("Please select payment status");
+    return;
+  }
+
+  setSaving(true);
+  try {
+    const token = localStorage.getItem('token');
+    
+    // Map status to action
+    const actionMap = {
+      'Approved': 'approve',
+      'Rejected': 'reject',
+      'Paid': 'generate-queue',
+      'Completed': 'approve',
+      'Pending': 'approve' // Default fallback
+    };
+    
+    const action = actionMap[paymentStatus] || 'approve';
+    
+    // ✅ Use PATCH method (requires 'approve' permission)
+    const res = await fetch(`/api/Advance-Payment?id=${paymentId}&action=${action}`, {
+      method: 'PATCH',  // ← IMPORTANT: Use PATCH not PUT
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        paymentStatus: paymentStatus,
+        remarks: remarks
+      }),
+    });
+
+    const data = await res.json();
+
+    if (data.success) {
+      alert(`✅ Payment status updated to ${paymentStatus} successfully!`);
+      router.push('/admin/Advance-Payment');
+    } else {
+      alert(data.message || 'Failed to update status');
     }
-
-    setSaving(true);
-    try {
-      const token = localStorage.getItem('token');
-      
-      const res = await fetch('/api/Advance-Payment', {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          id: paymentId,
-          paymentDetails: {
-            paymentStatus: paymentStatus,
-            remarks: remarks
-          }
-        }),
-      });
-
-      const data = await res.json();
-
-      if (data.success) {
-        alert(`✅ Payment status updated to ${paymentStatus} successfully!`);
-        router.push('/admin/Advance-Payment');
-      } else {
-        alert(data.message || 'Failed to update status');
-      }
-    } catch (error) {
-      console.error('Error updating status:', error);
-      alert(`❌ Error: ${error.message}`);
-    } finally {
-      setSaving(false);
-    }
-  };
+  } catch (error) {
+    console.error('Error updating status:', error);
+    alert(`❌ Error: ${error.message}`);
+  } finally {
+    setSaving(false);
+  }
+};
 
   // Calculate balance
   const calculateBalance = () => {

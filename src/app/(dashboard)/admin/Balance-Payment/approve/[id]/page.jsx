@@ -138,46 +138,56 @@ export default function ApproveBalancePayment() {
     setFormData(prev => ({ ...prev, [field]: value }));
   };
 
-  // Handle Approve/Reject
   const handleApprove = async () => {
-    if (!formData.paymentStatus) {
-      alert("Please select a payment status");
-      return;
+  if (!formData.paymentStatus) {
+    alert("Please select a payment status");
+    return;
+  }
+
+  setSaving(true);
+  try {
+    const token = localStorage.getItem('token');
+    
+    // Map status to action
+    const actionMap = {
+      'Approved': 'approve',
+      'Rejected': 'reject',
+      'Completed': 'complete',
+      'Queued': 'queue',
+      'Pending': 'approve',
+      'Paid': 'complete'
+    };
+    
+    const action = actionMap[formData.paymentStatus] || 'approve';
+    
+    // ✅ Use PATCH method (requires 'approve' permission)
+    const res = await fetch(`/api/balance-payment?id=${paymentId}&action=${action}`, {
+      method: 'PATCH',  // ← IMPORTANT: Use PATCH not PUT
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        paymentStatus: formData.paymentStatus,
+        remarks: formData.remarks
+      }),
+    });
+
+    const data = await res.json();
+
+    if (data.success) {
+      alert(`✅ Balance Payment ${formData.paymentStatus === 'Approved' ? 'Approved' : formData.paymentStatus === 'Rejected' ? 'Rejected' : 'Updated'} successfully!`);
+      router.push('/admin/Balance-Payment');
+    } else {
+      alert(data.message || 'Failed to update payment status');
     }
-
-    setSaving(true);
-    try {
-      const token = localStorage.getItem('token');
-      
-      const payload = {
-        id: paymentId,
-        paymentStatus: formData.paymentStatus
-      };
-
-      const res = await fetch('/api/balance-payment', {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(payload),
-      });
-
-      const data = await res.json();
-
-      if (data.success) {
-        alert(`✅ Balance Payment ${formData.paymentStatus === 'Approved' ? 'Approved' : formData.paymentStatus === 'Rejected' ? 'Rejected' : 'Updated'} successfully!`);
-        router.push('/admin/Balance-Payment');
-      } else {
-        alert(data.message || 'Failed to update payment status');
-      }
-    } catch (error) {
-      console.error('Error updating payment status:', error);
-      alert(`❌ Error: ${error.message}`);
-    } finally {
-      setSaving(false);
-    }
-  };
+  } catch (error) {
+    console.error('Error updating payment status:', error);
+    alert(`❌ Error: ${error.message}`);
+  } finally {
+    setSaving(false);
+  }
+};
 
   const handleBack = () => {
     router.push('/admin/Balance-Payment');

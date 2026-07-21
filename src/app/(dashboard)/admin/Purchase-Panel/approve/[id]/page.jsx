@@ -426,46 +426,54 @@ export default function ApprovePurchasePanel() {
     }
   };
 
-  const handleApprove = async () => {
-    if (!approval.status) {
-      alert("Please select approval status");
-      return;
+ const handleApprove = async () => {
+  if (!approval.status) {
+    alert("Please select approval status");
+    return;
+  }
+
+  setSaving(true);
+  try {
+    const token = localStorage.getItem('token');
+    
+    // Map status to action
+    const actionMap = {
+      'Approved': 'approve',
+      'Rejected': 'reject',
+      'Completed': 'complete'
+    };
+    
+    const action = actionMap[approval.status] || 'approve';
+    
+    // ✅ Use PATCH method (requires 'approve' permission)
+    const res = await fetch('/api/purchase-panel', {
+      method: 'PATCH',  // ← IMPORTANT: Use PATCH not PUT
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
+        id: purchaseId,
+        action: action,
+        remarks: approval.remarks || ''
+      }),
+    });
+
+    const data = await res.json();
+
+    if (data.success) {
+      alert(`✅ Purchase ${approval.status} successfully!`);
+      router.push('/admin/Purchase-Panel');
+    } else {
+      alert(data.message || 'Failed to update approval');
     }
-
-    setSaving(true);
-    try {
-      const token = localStorage.getItem('token');
-      
-      const res = await fetch('/api/purchase-panel', {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          id: purchaseId,
-          approval: {
-            status: approval.status,
-            remarks: approval.remarks,
-          }
-        }),
-      });
-
-      const data = await res.json();
-
-      if (data.success) {
-        alert(`✅ Purchase ${approval.status} successfully!`);
-        router.push('/admin/Purchase-Panel');
-      } else {
-        alert(data.message || 'Failed to update approval');
-      }
-    } catch (error) {
-      console.error('Error updating approval:', error);
-      alert(`❌ Error: ${error.message}`);
-    } finally {
-      setSaving(false);
-    }
-  };
+  } catch (error) {
+    console.error('Error updating approval:', error);
+    alert(`❌ Error: ${error.message}`);
+  } finally {
+    setSaving(false);
+  }
+};
 
   if (loading) {
     return (

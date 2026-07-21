@@ -432,50 +432,54 @@ export default function ApproveConsignmentNote() {
     }
   };
 
-  const handleApprove = async () => {
-    if (!header.status) {
-      alert("Please select status");
-      return;
-    }
+const handleApprove = async () => {
+  if (!header.status) {
+    alert("Please select status");
+    return;
+  }
 
-    setSaving(true);
-    try {
-      const token = localStorage.getItem('token');
-      
-      // Prepare update payload - only update status
-      const payload = {
+  setSaving(true);
+  try {
+    const token = localStorage.getItem('token');
+    
+    // Map status to action
+    const actionMap = {
+      'Approved': 'approve',
+      'Rejected': 'reject',
+      'Completed': 'complete',
+      'Pending': 'approve' // Default fallback
+    };
+    
+    const action = actionMap[header.status] || 'approve';
+    
+    // ✅ Use PATCH method (requires 'approve' permission)
+    const res = await fetch('/api/consignment-note', {
+      method: 'PATCH',  // ← IMPORTANT: Use PATCH not PUT
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({
         id: noteId,
-        header: {
-          status: header.status
-        }
-      };
-      
-      // Send update
-      const res = await fetch('/api/consignment-note', {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify(payload),
-      });
+        action: action
+      }),
+    });
 
-      const data = await res.json();
+    const data = await res.json();
 
-      if (data.success) {
-        alert(`✅ Consignment Note status updated to ${header.status} successfully!`);
-        router.push('/admin/Consignment-Note');
-      } else {
-        alert(data.message || 'Failed to update status');
-      }
-    } catch (error) {
-      console.error('Error updating status:', error);
-      alert(`❌ Error: ${error.message}`);
-    } finally {
-      setSaving(false);
+    if (data.success) {
+      alert(`✅ Consignment Note status updated to ${header.status} successfully!`);
+      router.push('/admin/Consignment-Note');
+    } else {
+      alert(data.message || 'Failed to update status');
     }
-  };
-
+  } catch (error) {
+    console.error('Error updating status:', error);
+    alert(`❌ Error: ${error.message}`);
+  } finally {
+    setSaving(false);
+  }
+};
   // ======================= GENERATE LR (CONSIGNMENT NOTE STYLE) =======================
   const handleGenerateLR = async () => {
     setGeneratingLR(true);
